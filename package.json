@@ -3,7 +3,10 @@
   "private": true,
   "version": "3.0.0",
   "type": "module",
+  "engines": {
+    "node": "22"
+  },
   "dependencies": {
-    "@netlify/blobs": "latest"
+    "@netlify/blobs": "11.1.10"
   }
 }
