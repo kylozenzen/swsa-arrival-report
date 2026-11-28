@@ -104,6 +104,36 @@
   .modepick button.active::before{content:"✓";display:grid;place-items:center;width:20px;height:20px;border-radius:50%;
     background:var(--kelp);color:#fff;font-size:13px}
   .modepick button.active::after{content:"Selected";color:var(--kelp)}
+  .viewpick{display:flex;gap:8px;margin:14px 0 4px}
+  .viewpick button{flex:1;padding:14px 16px;font:700 15px ui-sans-serif,system-ui;background:#fff;color:var(--slate);
+    border:2px solid var(--rule);border-radius:6px;display:flex;align-items:center;justify-content:center;gap:10px}
+  .viewpick button.active{background:var(--ink);color:#fff;border-color:var(--ink);opacity:1}
+  .viewpick .count{font:700 11px ui-monospace,monospace;background:var(--alert);color:#fff;border-radius:10px;padding:2px 7px}
+  .viewpick button.active .count{background:#fff;color:var(--ink)}
+  body.vip-mode #daybar, body.vip-mode #openbar, body.vip-mode #out{display:none}
+  body:not(.vip-mode) #vipView{display:none}
+  #vipView{margin-top:18px}
+  .vstep{display:grid;grid-template-columns:44px 1fr auto;gap:14px;align-items:center;background:var(--card);
+    border:1px solid var(--rule);border-radius:6px;padding:16px;margin-bottom:10px;box-shadow:var(--shadow)}
+  .vstep .num{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font:800 17px ui-monospace,monospace;
+    background:var(--paper);color:var(--slate);border:2px solid var(--rule)}
+  .vstep.now{border:2px solid var(--kelp)}.vstep.now .num{background:var(--kelp);color:#fff;border-color:var(--kelp)}
+  .vstep.done .num{background:var(--kelp-soft);color:var(--kelp);border-color:var(--kelp)}
+  .vstep.done{opacity:.75}
+  .vstep.wait{opacity:.5}
+  .vstep h3{margin:0 0 3px;font:700 16px ui-sans-serif,system-ui}
+  .vstep p{margin:0;font-size:14px;color:var(--slate);line-height:1.45}
+  .vstep .big{font-size:15px;padding:13px 20px;white-space:nowrap}
+  .vstep .key{display:inline-block;font:700 12px ui-monospace,monospace;background:var(--paper);border:1px solid var(--rule);
+    border-bottom-width:2px;border-radius:3px;padding:1px 6px;color:var(--ink)}
+  .vtable{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+  .vtable th{text-align:left;font:700 10px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--slate);
+    border-bottom:1px solid var(--rule);padding:5px 6px}
+  .vtable td{padding:6px;border-bottom:1px solid var(--paper)}
+  .vtable td.bad{color:var(--alert);font-weight:700}
+  .vdone{background:var(--kelp);color:#fff;border-radius:6px;padding:16px;font:700 16px ui-sans-serif,system-ui;margin-bottom:10px}
+  .vhint{font-size:12px;color:var(--slate);margin:14px 2px}
+  @media(max-width:620px){.vstep{grid-template-columns:38px 1fr}.vstep > :last-child{grid-column:1/-1}}
   .vipbar{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;
     background:var(--kelp-soft);border:1px solid var(--kelp);border-radius:4px;padding:12px 14px;margin:0 0 14px}
   .vipbar strong{display:block;font-size:14px}.vipbar .sub{font:13px/1.45 ui-sans-serif,system-ui;text-transform:none;letter-spacing:0;color:var(--slate);margin-top:3px;max-width:620px}
@@ -253,11 +283,16 @@
     <h1>Arrival Desk</h1>
     <span class="sub">Arrival reports → tomorrow prep</span>
     <span class="pill">Offline · nothing leaves this device</span>
-    <span class="quiet">Build 3.5</span>
+    <span class="quiet">Build 3.6</span>
     <button type="button" class="guide-launch" id="guideBtn">How do I use this?</button>
     <button type="button" class="admin-launch" id="adminBtn">Admin</button>
   </header>
 
+
+  <div class="viewpick" role="tablist" aria-label="What are you doing?">
+    <button type="button" class="active" data-view="prep" role="tab">📞 Tomorrow prep</button>
+    <button type="button" data-view="vip" role="tab">⭐ VIP check <span class="count" id="vipCount" hidden></span></button>
+  </div>
 
   <div class="daybar" id="daybar">
     <div><strong>Tomorrow's park status</strong><small>Controls which tours, instructions, attachments, and Security email you get.</small></div>
@@ -408,6 +443,7 @@
   </div>
 
   <div id="out"></div>
+  <div id="vipView"></div>
 </div>
 
 <script>
@@ -1434,7 +1470,7 @@ function progress(msg, pct){
 async function handle(files){
   files = files.filter(f => f.type === "application/pdf");
   if(!files.length) return;
-  bookings = []; scanned = { pages:0, programs:[], slots:[], skipped:[], mode:"" };
+  bookings = []; scanned = { pages:0, programs:[], slots:[], skipped:[], mode:"" }; resetVipSteps();
   const worker = await Tesseract.createWorker("eng");
   await worker.setParameters({ tessedit_pageseg_mode: "7" }); // one line per crop
 
@@ -1791,30 +1827,106 @@ function vipSetupTsv(tab){
 }
 function renderVipTrackerBar(out){
   const vips = vipBookings();
-  const shaky = vips.filter(b => b.suspect?.includes("confirmation") || !/^[A-Z0-9]{6,10}$/i.test(String(b.conf||"").trim()));
+  if(!vips.length) return;
   out.insertAdjacentHTML("beforeend", `<div class="vipbar">
-    <div><strong>VIP tracker check · ${vips.length ? `${vips.length} VIP booking${vips.length===1?"":"s"} on this report` : "no VIP bookings on this report"}</strong>
-      <div class="sub">${vips.length ? "" : "Nothing to copy today, but you can still do the one-time setup below. "}Copy them, then open the VIP Tour master in Teams → <b>Bookings</b> tab → click <b>A2</b> → Ctrl+V. Column J flags any booked tour that isn't on the tracker.
-      ${shaky.length ? `<div class="warn">Double-check the confirmation # for ${shaky.map(b => esc(b.name || b.contact || "?")).join(", ")}. It may have been misread, so the tracker will match by name + date instead.</div>` : ""}</div></div>
-    <button id="vipCopy" ${vips.length ? "" : "disabled style=\"opacity:.45;cursor:default\""}>Copy for tracker</button>
-    <details style="flex-basis:100%;font-size:13px;color:var(--slate)"><summary style="cursor:pointer;font-weight:600">First time? Set up the Bookings tab (one paste)</summary>
-      <ol style="margin:8px 0 6px 18px;padding:0;line-height:1.6">
-        <li>In the VIP Tour master, add a new tab named <b>Bookings</b>.</li>
-        <li>Type the name of the tab that holds the tracker (Party Name in A, Tour Date in B, Confirmation Number in D): <input id="vipTab" value="${esc(vipTab)}" style="font:inherit;padding:3px 6px;width:150px"></li>
-        <li><button class="ghost" id="vipSetup">Copy setup</button>, then click <b>A1</b> on the Bookings tab and press Ctrl+V.</li>
+    <div><strong>⭐ ${vips.length} VIP booking${vips.length===1?"":"s"} on this report</strong>
+      <div class="sub">Make sure ${vips.length===1?"it's":"they're"} on the VIP Tour master. Takes about a minute.</div></div>
+    <button id="vipGo">Go to VIP check →</button></div>`);
+  out.querySelector("#vipGo").onclick = () => setView("vip");
+}
+
+/* ---------------- VIP check tab: numbered steps with one obvious button each ---------------- */
+const TRACKER_URL = "";   // the VIP Tour master's Teams/SharePoint link, once Ben supplies it
+let vipSteps = { copied:false, opened:false, pasted:false, checked:false };
+let viewMode = "prep";
+function trackerUrl(){ return TRACKER_URL || loadPref("arrivalDesk.trackerUrl", ""); }
+function setView(v){
+  viewMode = v;
+  document.body.classList.toggle("vip-mode", v === "vip");
+  document.querySelectorAll("[data-view]").forEach(b => {
+    const on = b.dataset.view === v; b.classList.toggle("active", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+  if(v === "vip") renderVipView();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => setView(b.dataset.view));
+function resetVipSteps(){ vipSteps = { copied:false, opened:false, pasted:false, checked:false }; }
+
+function renderVipView(){
+  const view = $("#vipView"); if(!view) return;
+  const loaded = scanned.pages > 0, vips = vipBookings(), url = trackerUrl();
+  const cnt = $("#vipCount"); if(cnt){ cnt.hidden = !vips.length; cnt.textContent = vips.length; }
+
+  const shaky = b => b.suspect?.includes("confirmation") || !/^[A-Z0-9]{6,10}$/i.test(String(b.conf||"").trim());
+  const table = vips.length ? `<table class="vtable"><tr><th>Tour date</th><th>Time</th><th>Party</th><th>Confirmation #</th><th>Guests</th></tr>
+    ${vips.map(b => `<tr><td>${esc(b.date)}</td><td>${esc(b.time)}</td><td>${esc(b.name || b.contact)}</td>
+      <td class="${shaky(b)?"bad":""}">${esc(b.conf || "—")}${shaky(b)?" ⚠ check":""}</td><td>${esc(b.count || "")}</td></tr>`).join("")}</table>
+    ${vips.some(shaky) ? `<p style="margin-top:8px;color:var(--alert)">A ⚠ confirmation # may have been misread. The tracker will match it by name + date instead, but double-check it against the PDF.</p>` : ""}` : "";
+
+  // which step is "now": the first one not done
+  const done = [loaded && vips.length > 0, vipSteps.copied, vipSteps.opened, vipSteps.pasted, vipSteps.checked];
+  const now = done.indexOf(false);
+  const cls = i => done[i] ? "done" : (i === now ? "now" : "wait");
+  const num = i => done[i] ? "✓" : i + 1;
+
+  let step1;
+  if(!loaded) step1 = `<h3>Load tomorrow's arrival report</h3><p>Drop the PDF on the dashed box above, or click the box to pick it.</p>`;
+  else if(!vips.length) step1 = `<h3>No VIP tours on this report</h3><p>Nothing to check today, so you're done. If you expected VIP tours, make sure this is the Specialty Arrival Report for the right day.</p>`;
+  else step1 = `<h3>${vips.length} VIP booking${vips.length===1?"":"s"} found</h3><p>These are the VIP tours booked on this report.</p>${table}`;
+
+  if(loaded && !vips.length){ view.innerHTML = `<div class="vstep done"><div class="num">✓</div><div>${step1}</div><div></div></div>`; return; }
+
+  view.innerHTML = `
+    ${now === -1 ? `<div class="vdone">✓ All done. Every booked VIP tour has been checked against the tracker.</div>` : ""}
+    <div class="vstep ${cls(0)}"><div class="num">${num(0)}</div><div>${step1}</div>
+      <div>${!loaded ? `<button class="big" id="vPick">Choose report</button>` : ""}</div></div>
+
+    <div class="vstep ${cls(1)}"><div class="num">${num(1)}</div>
+      <div><h3>Copy the VIP bookings</h3><p>One click puts all ${vips.length || ""} on your clipboard, ready to paste into Excel.</p></div>
+      <div><button class="big" id="vCopy" ${loaded && vips.length ? "" : "disabled"}>${vipSteps.copied ? "✓ Copied — copy again" : "Copy VIP bookings"}</button></div></div>
+
+    <div class="vstep ${cls(2)}"><div class="num">${num(2)}</div>
+      <div><h3>Open the VIP Tour master</h3>
+        <p>${url ? "Opens the tracker in a new tab." : `Open it in Teams like you normally would. <a href="#" id="vSetLink">Save its link here</a> to get a one-click button.`}</p></div>
+      <div>${url ? `<button class="big" id="vOpen">Open VIP Tour master ↗</button>` : `<button class="big" id="vOpened">I've opened it</button>`}</div></div>
+
+    <div class="vstep ${cls(3)}"><div class="num">${num(3)}</div>
+      <div><h3>Paste on the Bookings tab</h3>
+        <p>Click the <b>Bookings</b> tab at the bottom of the sheet → click box <b>A2</b> (right under "Tour Date") → press <span class="key">Ctrl</span> + <span class="key">V</span>.</p></div>
+      <div><button class="big ${vipSteps.pasted?"ghost":""}" id="vPasted">${vipSteps.pasted ? "✓ Pasted" : "I pasted it"}</button></div></div>
+
+    <div class="vstep ${cls(4)}"><div class="num">${num(4)}</div>
+      <div><h3>Look at column J</h3>
+        <p><b>✓ On tracker</b> means that tour is good.<br>
+        <b style="color:var(--alert)">⚠ NOT ON TRACKER</b> means add that tour to the tracker tab now. It turns ✓ on its own once you do.<br>
+        Box <b>L1</b> counts anything still missing. Done when it says <b>0</b>.</p></div>
+      <div><button class="big ${vipSteps.checked?"ghost":""}" id="vChecked">${vipSteps.checked ? "✓ All on tracker" : "L1 says 0"}</button></div></div>
+
+    <details class="vhint"><summary style="cursor:pointer;font-weight:600">One-time setup (already done for the VIP Tour master, only needed for a new workbook)</summary>
+      <ol style="margin:8px 0 6px 18px;padding:0;line-height:1.7">
+        <li>In the workbook, add a new tab named <b>Bookings</b>.</li>
+        <li>Name of the tab that holds the tracker: <input id="vipTab" value="${esc(vipTab)}" style="font:inherit;padding:3px 6px;width:160px"></li>
+        <li><button class="ghost" id="vipSetup">Copy setup</button> → click <b>A1</b> on the Bookings tab → <span class="key">Ctrl</span> + <span class="key">V</span></li>
+        <li>Tracker link for the Open button: <input id="vTrackerUrl" value="${esc(loadPref("arrivalDesk.trackerUrl",""))}" placeholder="paste the Teams/SharePoint link" style="font:inherit;padding:3px 6px;width:280px"></li>
       </ol>
-      After that, each day only needs <b>Copy for tracker</b> → click A2 → Ctrl+V. L1 shows how many booked tours aren't on the tracker.
-    </details>
-  </div>`);
-  const btn = out.querySelector("#vipCopy");
-  if(vips.length) btn.onclick = () => copy(vipTrackerTsv(), btn, `Copied ${vips.length} — paste at A2`);
-  const tabIn = out.querySelector("#vipTab");
+    </details>`;
+
+  const on = (id, fn) => { const el = view.querySelector(id); if(el) el.onclick = fn; };
+  on("#vPick", () => fileIn.click());
+  on("#vCopy", e => { copy(vipTrackerTsv(), e.target, "✓ Copied!"); vipSteps.copied = true; setTimeout(renderVipView, 900); });
+  on("#vOpen", () => { window.open(url, "_blank", "noopener"); vipSteps.opened = true; renderVipView(); });
+  on("#vOpened", () => { vipSteps.opened = true; renderVipView(); });
+  on("#vPasted", () => { vipSteps.pasted = !vipSteps.pasted; renderVipView(); });
+  on("#vChecked", () => { vipSteps.checked = !vipSteps.checked; renderVipView(); });
+  on("#vSetLink", e => { e.preventDefault(); view.querySelector("details").open = true; view.querySelector("#vTrackerUrl").focus(); });
+  const tabIn = view.querySelector("#vipTab");
   tabIn.onchange = () => { vipTab = tabIn.value.trim() || "Tracker"; savePref("arrivalDesk.vipTrackerTab", vipTab); };
-  const setup = out.querySelector("#vipSetup");
-  setup.onclick = () => { tabIn.onchange(); copy(vipSetupTsv(vipTab), setup, "Copied — paste at A1"); };
+  on("#vipSetup", e => { tabIn.onchange(); copy(vipSetupTsv(vipTab), e.target, "Copied — paste at A1"); });
+  const urlIn = view.querySelector("#vTrackerUrl");
+  urlIn.onchange = () => { const v = urlIn.value.trim(); if(!v || /^https:\/\//i.test(v)){ savePref("arrivalDesk.trackerUrl", v); renderVipView(); } };
 }
 
 function render(){
+  renderVipView();
   const out = $("#out");
   out.innerHTML = "";
   const list = activeBookings().sort((a,b) => minutes(a.time) - minutes(b.time));
