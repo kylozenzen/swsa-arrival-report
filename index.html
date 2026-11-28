@@ -166,6 +166,38 @@
 
 
 
+  /* v3.6 VIP check */
+  .vip-launch{background:#fff;color:var(--ink);border-color:var(--rule);padding:7px 10px;font:700 10px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
+  .vip-launch[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .vipbar{align-items:flex-start}
+  .vipbar[hidden]{display:none}
+  .vipbar .vipintro{flex:1 1 260px;max-width:420px}
+  .vipbar .vipin{flex:1 1 380px;display:grid;gap:8px}
+  .vipbar textarea{width:100%;min-height:70px;resize:vertical;font:12px/1.4 ui-monospace,monospace;padding:8px;border:2px dashed var(--rule);border-radius:4px;background:#fafbfa;color:var(--ink)}
+  .vipbar textarea:focus{outline:none;border-color:var(--kelp);background:#fff}
+  .vipbar.loaded textarea{min-height:38px;height:38px}
+  .vipacts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .vipfile{font:600 13px ui-sans-serif,system-ui;padding:8px 12px;border:1px solid var(--rule);border-radius:3px;background:#fff;cursor:pointer}
+  .vipstatus{font-size:12px;color:var(--slate)}
+  .vipstatus.ok{color:var(--kelp)}.vipstatus.bad{color:var(--alert)}
+  .vipmap{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--slate)}
+  .vipmap:empty{display:none}
+  .vipmap select{font:600 12px ui-sans-serif,system-ui;padding:3px 4px;border:1px solid var(--rule);border-radius:3px;margin-left:4px;max-width:170px}
+  .vipcheck{background:var(--card);border:1px solid var(--rule);border-left:6px solid var(--kelp);border-radius:4px;box-shadow:var(--shadow);padding:14px 16px;margin:0 0 16px}
+  .vipcheck.bad{border-left-color:var(--alert);background:var(--alert-soft)}
+  .vipcheck.warn{border-left-color:#c79a1c}
+  .vipcheck.pending{border-left-color:var(--rule);color:var(--slate);font-size:14px}
+  .viphead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .viphead strong{font-size:15px}.viphead span{font-size:13px;color:var(--slate)}
+  .viplist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+  .viplist li{background:#fff;border:1px solid var(--rule);border-radius:4px;padding:9px 11px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px}
+  .viplist li b{font-size:14px}
+  .viplist .why{display:block;color:var(--slate);font-size:12px;margin-top:2px}
+  .viplist .tag{font:700 10px/1 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;padding:4px 6px;border-radius:2px;margin-right:6px}
+  .tag.miss{background:var(--alert);color:#fff}.tag.diff{background:#f3e3b5;color:#5b4304}.tag.extra{background:#e6ebee;color:var(--slate)}.tag.ok{background:var(--kelp-soft);color:var(--kelp)}
+  .vipcheck details{margin-top:10px;font-size:13px}
+  .vipcheck details summary{cursor:pointer;color:var(--kelp);font-weight:600}
+
   /* v3 shared tour admin */
   .admin-launch{background:#fff;color:var(--ink);border-color:var(--rule);padding:7px 10px;font:700 10px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em}
   dialog.admin-dialog{width:min(960px,calc(100vw - 24px));max-height:92vh;padding:0;border:1px solid var(--rule);border-radius:6px;box-shadow:0 24px 80px rgba(16,32,43,.25);color:var(--ink);background:var(--paper)}
@@ -249,8 +281,9 @@
     <h1>Arrival Desk</h1>
     <span class="sub">Arrival reports → tomorrow prep</span>
     <span class="pill">Offline · nothing leaves this device</span>
-    <span class="quiet">Build 3.5</span>
+    <span class="quiet">Build 3.6</span>
     <button type="button" class="guide-launch" id="guideBtn">How do I use this?</button>
+    <button type="button" class="vip-launch" id="vipBtn" aria-pressed="false" title="Check booked VIP tours against the VIP setup tracker">VIP check · Off</button>
     <button type="button" class="admin-launch" id="adminBtn">Admin</button>
   </header>
 
@@ -268,6 +301,16 @@
     <div class="openpick">
       <label>Opens <select id="parkOpen" aria-label="Park opening time"></select></label>
       <label>Security gets tours arriving <select id="secLead" aria-label="Security cutoff"></select> before open</label>
+    </div>
+  </div>
+
+  <div class="daybar vipbar" id="vipbar" hidden>
+    <div class="vipintro"><strong>VIP check: tracker vs. report</strong><small>In Teams, open the VIP tracker, click any cell, press <b>Ctrl+A</b> then <b>Ctrl+C</b>, and paste it in the box. A downloaded .xlsx or .csv works too. Like the report, it stays on this device and clears when you refresh.</small></div>
+    <div class="vipin">
+      <textarea id="vipPaste" placeholder="Paste the VIP tracker here (Ctrl+V)" aria-label="Paste the VIP tracker"></textarea>
+      <div class="vipacts"><label class="vipfile">Or choose a file<input type="file" id="vipFile" accept=".xlsx,.xls,.csv,.tsv,.txt" hidden></label><button type="button" class="ghost" id="vipClear">Clear tracker</button></div>
+      <div class="vipstatus" id="vipStatus">No tracker yet. Booked VIP tours will be checked once it's pasted.</div>
+      <div class="vipmap" id="vipMap"></div>
     </div>
   </div>
 
@@ -345,6 +388,19 @@
       </details>
 
       <details class="guide-sec">
+        <summary>VIP check<span class="eyebrow">Nothing slips through</span></summary>
+        <div class="guide-sec-body">
+          <p>Turn on <b>VIP check</b> in the header to compare every VIP tour booked on the report with the VIP setup tracker in Teams. Unlike the prep tabs, it checks <b>every</b> VIP booking on the report, including ones after the park opens.</p>
+          <ol class="guide-steps">
+            <li><strong>Copy the tracker</strong><small>Open it in Teams, click any cell, press Ctrl+A, then Ctrl+C.</small></li>
+            <li><strong>Paste it into the VIP check box</strong><small>The box appears under the opening time. It finds the confirmation #, date, time, name and party size columns by their headers. If it guesses a column wrong, fix it with the dropdowns; it remembers your choice.</small></li>
+            <li><strong>Read the VIP check box above the tabs</strong><small><b>Red, not on tracker:</b> booked but nobody has set it up. Press <b>Copy row for tracker</b>, click the first empty row in the Teams sheet and press Ctrl+V. <b>Yellow:</b> on the tracker but the time, date or party size doesn't match, or it's on the tracker for that day but not on the report (cancelled or moved?). <b>Green:</b> all good.</small></li>
+          </ol>
+          <p>Matching uses the confirmation number first, then the guest's last name and the date.</p>
+        </div>
+      </details>
+
+      <details class="guide-sec">
         <summary>When something looks wrong<span class="eyebrow">Fixes</span></summary>
         <div class="guide-sec-body">
           <div class="guide-fix"><b>A phone number or email looks scrambled</b><span>Expected on the landscape export — it's read visually, so a stray character happens. Open <b>Compare against the report</b>, read the real value off the row, and type over the field. Better yet, use the portrait export, which is read exactly.</span></div>
@@ -395,7 +451,7 @@
   <div class="drop" id="drop">
     <strong>Drop tomorrow's arrival report(s) here</strong>
     <span>Specialty and Animal Interaction reports both work — add them together</span>
-    <input type="file" id="file" accept="application/pdf" multiple hidden>
+    <input type="file" id="file" accept="application/pdf,.xlsx,.xls,.csv" multiple hidden>
   </div>
 
   <div class="bar" id="bar">
@@ -1413,6 +1469,256 @@ $("#adminDownload").onclick=downloadOfflineCopy;
 $("#adminSave").onclick=saveAdmin;
 loadSharedTourConfig();
 
+/* ---------------- VIP check: booked VIP tours vs. the VIP setup tracker ----------------
+   The tracker is the team's Excel sheet in Teams. It's pasted (Ctrl+A, Ctrl+C there) or dropped
+   in as a file, read on this device, and kept in memory only, like the report. Only the toggle
+   and which header goes with which field are remembered. */
+let vipOn = loadPref("arrivalDesk.vipCheck","0") === "1";
+let tracker = null, vipLast = [];
+const VIP_FIELDS = [["conf","Confirmation #"],["date","Date"],["time","Time"],["name","Guest name"],["count","Party size"]];
+const VIP_HEAD = {
+  conf: /\bconf(irmation)?\b|conf\s*#|\b(res|reservation|booking|order)\s*(#|no\b|num)/i,
+  count: /#\s*of|\bcount\b|\bsize\b|\bqty\b|\bpax\b|number of|# ?(guests?|ppl|people)|^\s*(guests?|people|ppl)\s*$|head\s*count/i,
+  date: /date|\bday\b/i,
+  time: /time|\bslot\b/i,
+  nameStrong: /guest|contact|recipient|customer|party name|lead name|vip name/i,
+  name: /name/i,
+  notName: /tour|program|guide|staff|assigned|created|entered|by\b/i,
+};
+const MONTHS = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+function isVipBooking(b){ return /\bvip\b/i.test(b.prog?.name || ""); }
+function normConf(v){ return String(v ?? "").replace(/[^a-z0-9]/gi,"").toUpperCase(); }
+function dayKey(v){
+  if(v == null || v === "") return "";
+  if(typeof v === "number" && v > 30000 && v < 80000){ const d = new Date(Math.round((v-25569)*864e5)); return `${d.getUTCMonth()+1}/${d.getUTCDate()}`; }
+  const s = String(v).trim(), low = s.toLowerCase();
+  let m = s.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/); if(m) return `${+m[2]}/${+m[3]}`;
+  m = s.match(/\b(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?\b/); if(m && +m[1] <= 12 && +m[2] <= 31) return `${+m[1]}/${+m[2]}`;
+  m = low.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/); if(m) return `${MONTHS.indexOf(m[1])+1}/${+m[2]}`;
+  m = low.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/); if(m) return `${MONTHS.indexOf(m[2])+1}/${+m[1]}`;
+  return "";
+}
+function timeMins(v){
+  const s = String(v ?? "");
+  let m = s.match(/\b(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s*m?\b/i);
+  if(m){ let h = +m[1] % 12; if(m[3].toLowerCase() === "p") h += 12; return h*60 + (+(m[2] || 0)); }
+  m = s.match(/\b(\d{1,2}):(\d{2})\b/);
+  if(m){ let h = +m[1]; if(h >= 1 && h <= 6) h += 12; return h*60 + (+m[2]); }   // "1:00" on a tour sheet = 1 PM
+  return null;
+}
+function clockLabel(mins){ const h = Math.floor(mins/60), mm = mins%60; return `${h%12 || 12}:${String(mm).padStart(2,"0")} ${h >= 12 ? "PM" : "AM"}`; }
+function surnames(b){
+  return [b.contact, b.name].map(x => String(x || "").replace(/[^a-z\s'\-]/gi," ").trim().split(/\s+/).pop() || "")
+    .filter(n => n.length >= 3).filter((n,i,a) => a.findIndex(x => x.toLowerCase() === n.toLowerCase()) === i);
+}
+
+// Excel copies as tab-separated text; downloaded CSVs use commas. Quoted cells may hold tabs/newlines.
+function parseDelimited(text){
+  const firstLine = text.split(/\r?\n/, 1)[0] || "";
+  const d = firstLine.includes("\t") ? "\t" : (firstLine.split(",").length > 2 ? "," : "\t");
+  const rows = []; let row = [], cell = "", q = false;
+  for(let i=0; i<text.length; i++){
+    const c = text[i];
+    if(q){
+      if(c === '"'){ if(text[i+1] === '"'){ cell += '"'; i++; } else q = false; }
+      else cell += c;
+    }else if(c === '"' && cell === "") q = true;
+    else if(c === d){ row.push(cell); cell = ""; }
+    else if(c === "\n" || c === "\r"){ if(c === "\r" && text[i+1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if(cell !== "" || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+function detectCols(header){
+  const cols = {}, used = new Set();
+  const pick = (f, re, not) => {
+    if(cols[f] != null) return;
+    const i = header.findIndex((h,ix) => !used.has(ix) && re.test(h || "") && !(not && not.test(h || "")));
+    if(i >= 0){ cols[f] = i; used.add(i); }
+  };
+  pick("conf", VIP_HEAD.conf); pick("count", VIP_HEAD.count); pick("date", VIP_HEAD.date); pick("time", VIP_HEAD.time);
+  pick("name", VIP_HEAD.nameStrong); pick("name", VIP_HEAD.name, VIP_HEAD.notName);
+  return cols;
+}
+// tables: one 2-D array per sheet. Finds each sheet's header row and keeps the data rows.
+function buildTracker(tables, source){
+  let header = null, cols = {}, rows = [];
+  for(const t of tables){
+    const clean = t.map(r => r.map(c => String(c ?? "").trim())).filter(r => r.some(Boolean));
+    if(!clean.length) continue;
+    let best = -1, bestN = 1;
+    clean.slice(0, 15).forEach((r,i) => { const n = Object.keys(detectCols(r)).length; if(n > bestN){ best = i; bestN = n; } });
+    if(best >= 0){
+      const h = clean[best];
+      if(!header){ header = h; cols = detectCols(h); }
+      // later sheets with a different column order get re-mapped onto the first sheet's layout
+      const local = detectCols(h);
+      clean.slice(best+1).forEach(r => {
+        if(r.join("") === h.join("")) return;
+        const out = header.map(() => "");
+        Object.entries(cols).forEach(([f,i]) => { if(local[f] != null) out[i] = r[local[f]] ?? ""; });
+        header.forEach((_,i) => { if(!out[i] && !Object.values(cols).includes(i) && h === header) out[i] = r[i] ?? ""; });
+        out.raw = r; rows.push(out);
+      });
+    }else{
+      clean.forEach(r => { const out = r.slice(); out.raw = r; rows.push(out); });
+    }
+  }
+  // remembered column choices (by header text) win over the guess
+  try{
+    const saved = JSON.parse(loadPref("arrivalDesk.vipMap","{}"));
+    if(header) Object.entries(saved).forEach(([f,txt]) => {
+      if(txt === null){ delete cols[f]; return; }
+      const i = header.indexOf(txt); if(i >= 0) cols[f] = i;
+    });
+  }catch{}
+  return { header, cols, rows, source };
+}
+function trackerSummary(){
+  const st = $("#vipStatus"), map = $("#vipMap"), bar = $("#vipbar");
+  bar.classList.toggle("loaded", !!tracker);
+  if(!tracker){ st.className = "vipstatus"; st.textContent = "No tracker yet. Booked VIP tours will be checked once it's pasted."; map.innerHTML = ""; return; }
+  if(!tracker.rows.length){ st.className = "vipstatus bad"; st.textContent = "That paste had no rows in it. Click a cell in the tracker, press Ctrl+A, then Ctrl+C, and paste again."; map.innerHTML = ""; return; }
+  const found = VIP_FIELDS.filter(([f]) => tracker.cols[f] != null).map(([,l]) => l);
+  st.className = "vipstatus ok";
+  st.textContent = `Tracker loaded from ${tracker.source}: ${tracker.rows.length} row${tracker.rows.length===1?"":"s"}. ` +
+    (tracker.header ? (found.length ? `Matching on ${found.join(", ")}.` : "No matching columns found, so each row is searched for the confirmation # or last name.")
+                    : "No header row found, so each row is searched for the confirmation # or last name.");
+  if(!tracker.header){ map.innerHTML = ""; return; }
+  const opts = sel => `<option value="-1">not in tracker</option>` + tracker.header.map((h,i) => `<option value="${i}" ${i===sel?"selected":""}>${esc(h || `Column ${i+1}`)}</option>`).join("");
+  map.innerHTML = VIP_FIELDS.map(([f,l]) => `<label>${l}<select data-vip-col="${f}">${opts(tracker.cols[f] ?? -1)}</select></label>`).join("");
+  map.querySelectorAll("[data-vip-col]").forEach(sel => sel.onchange = () => {
+    const f = sel.dataset.vipCol, i = parseInt(sel.value,10);
+    if(i < 0) delete tracker.cols[f]; else tracker.cols[f] = i;
+    let saved = {}; try{ saved = JSON.parse(loadPref("arrivalDesk.vipMap","{}")); }catch{}
+    saved[f] = i < 0 ? null : tracker.header[i]; savePref("arrivalDesk.vipMap", JSON.stringify(saved));
+    trackerSummary(); if(bookings.length) render();
+  });
+}
+function setTracker(t){ tracker = t; trackerSummary(); if(bookings.length) render(); }
+function loadTrackerText(text){
+  if(!text.trim()){ setTracker(null); return; }
+  setTracker(buildTracker([parseDelimited(text)], "your paste"));
+}
+let sheetJs = null;
+function loadSheetJs(){
+  if(window.XLSX) return Promise.resolve(window.XLSX);
+  return sheetJs ||= new Promise((ok, bad) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    s.onload = () => ok(window.XLSX); s.onerror = () => { sheetJs = null; bad(new Error("Couldn't load the Excel reader. Check the internet connection, or copy and paste the tracker instead.")); };
+    document.head.appendChild(s);
+  });
+}
+async function loadTrackerFile(f){
+  const st = $("#vipStatus");
+  st.className = "vipstatus"; st.textContent = `Reading ${f.name}…`;
+  try{
+    if(/\.(csv|tsv|txt)$/i.test(f.name)){ setTracker(buildTracker([parseDelimited(await f.text())], f.name)); return; }
+    const XLSX = await loadSheetJs();
+    const wb = XLSX.read(new Uint8Array(await f.arrayBuffer()), { type:"array", cellDates:false });
+    const tables = wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header:1, raw:false, defval:"" }));
+    setTracker(buildTracker(tables, f.name));
+  }catch(err){ st.className = "vipstatus bad"; st.textContent = err.message || String(err); }
+}
+
+function vipResults(){
+  const C = tracker.cols;
+  const rows = tracker.rows.map((cells,i) => ({ i, cells, text: (cells.raw || cells).join(" "), day: C.date != null ? dayKey(cells[C.date]) : "", used:false }));
+  const out = [];
+  bookings.filter(isVipBooking).forEach(b => {
+    const conf = normConf(b.conf), day = dayKey(b.date);
+    let row = null, how = "";
+    if(conf.length >= 4){
+      const word = new RegExp(`(^|[^a-z0-9])${escapeRegex(String(b.conf).trim())}([^a-z0-9]|$)`, "i");
+      row = (C.conf != null && rows.find(r => !r.used && normConf(r.cells[C.conf]) === conf))
+         || (conf.length >= 5 && rows.find(r => !r.used && (r.cells.raw || r.cells).some(c => normConf(c) === conf || word.test(c))));
+      if(row) how = "confirmation #";
+    }
+    if(!row){
+      const names = surnames(b);
+      row = rows.find(r => !r.used && names.some(n => new RegExp(`\\b${escapeRegex(n)}\\b`, "i").test(r.text)) && (!r.day || !day || r.day === day));
+      if(row) how = "last name" + (row.day ? " + date" : "");
+    }
+    if(!row){ out.push({ kind:"miss", b }); return; }
+    row.used = true;
+    const diffs = [];
+    if(row.day && day && row.day !== day) diffs.push(`tracker has it on ${row.cells[C.date]}`);
+    if(C.time != null){
+      const tt = timeMins(row.cells[C.time]), bt = timeMins(b.time);
+      if(tt != null && bt != null && tt !== bt) diffs.push(`tracker says ${clockLabel(tt)}, report says ${clockLabel(bt)}`);
+    }
+    if(C.count != null){
+      const tc = parseInt(String(row.cells[C.count]).replace(/[^\d]/g,""),10);
+      if(tc && b.count && tc !== b.count) diffs.push(`tracker says ${tc} guests, report says ${b.count}`);
+    }
+    out.push({ kind: diffs.length ? "diff" : "ok", b, row, how, diffs });
+  });
+  // tracker rows for the report's day(s) that the report doesn't have: cancelled or moved?
+  const days = new Set(bookings.map(b => dayKey(b.date)).filter(Boolean));
+  if(C.date != null) rows.filter(r => !r.used && r.day && days.has(r.day)).forEach(r => out.push({ kind:"extra", row:r }));
+  return out;
+}
+function trackerRowFor(b){
+  const vals = { conf:b.conf, date:b.date, time:b.time, name:b.name || b.contact, count:b.count ? String(b.count) : "" };
+  if(!tracker?.header) return [b.date, b.time, b.name || b.contact, b.conf, b.count].join("\t");
+  const row = tracker.header.map(() => "");
+  Object.entries(tracker.cols).forEach(([f,i]) => { row[i] = vals[f] ?? ""; });
+  return row.map(v => String(v ?? "").replace(/[\t\r\n]+/g," ")).join("\t");
+}
+function vipBookingLine(b){
+  const bits = [b.date, b.time, b.count ? `${b.count} guest${b.count===1?"":"s"}` : "", b.conf ? `Conf #${b.conf}` : ""].filter(Boolean);
+  return `<b>${esc(b.name || b.contact || "Guest")}</b> · ${esc(b.prog.name)}<span class="why">${esc(bits.join(" · "))}${b.contact && b.contact !== b.name ? " · contact " + esc(b.contact) : ""}</span>`;
+}
+function vipRowLine(r){
+  const C = tracker.cols, pick = f => C[f] != null ? r.cells[C[f]] : "";
+  const main = pick("name") || (r.cells.raw || r.cells).filter(Boolean).slice(0,3).join(" · ");
+  const bits = [pick("date"), pick("time"), pick("count") ? pick("count") + " guests" : "", pick("conf") ? "Conf #" + pick("conf") : ""].filter(Boolean);
+  return `<b>${esc(main)}</b><span class="why">${esc(bits.join(" · "))}</span>`;
+}
+function vipCheckHtml(){
+  if(!vipOn) return "";
+  const vipCount = bookings.filter(isVipBooking).length;
+  if(!tracker || !tracker.rows.length)
+    return `<div class="vipcheck pending"><div class="viphead"><strong>VIP check</strong><span>${vipCount ? `${vipCount} VIP booking${vipCount===1?"":"s"} on this report.` : "No VIP tours on this report."} Paste the VIP tracker in the box above to compare.</span></div></div>`;
+  vipLast = vipResults();
+  const by = k => vipLast.map((r,i) => ({...r, i})).filter(r => r.kind === k);
+  const miss = by("miss"), diff = by("diff"), extra = by("extra"), ok = by("ok");
+  const cls = miss.length ? "bad" : (diff.length || extra.length) ? "warn" : "";
+  const head = !vipCount && !extra.length ? "No VIP tours on this report, and nothing on the tracker for that day."
+    : miss.length ? `${miss.length} booked VIP tour${miss.length===1?" isn't":"s aren't"} on the tracker.`
+    : diff.length || extra.length ? "Every booked VIP tour is on the tracker, but some details need a look."
+    : `All ${ok.length} booked VIP tour${ok.length===1?" is":"s are"} on the tracker.`;
+  const li = [
+    ...miss.map(r => `<li><div><span class="tag miss">Not on tracker</span>${vipBookingLine(r.b)}</div><button type="button" data-vip-copy="${r.i}">Copy row for tracker</button></li>`),
+    ...diff.map(r => `<li><div><span class="tag diff">Check details</span>${vipBookingLine(r.b)}<span class="why">${esc(r.diffs.join(" · "))}</span></div></li>`),
+    ...extra.map(r => `<li><div><span class="tag extra">Not on report</span>${vipRowLine(r.row)}<span class="why">On the tracker for this day, but not booked on the report. Cancelled or moved?</span></div></li>`),
+  ].join("");
+  const okList = ok.length && (miss.length || diff.length || extra.length)
+    ? `<details><summary>${ok.length} on the tracker ✓</summary><ul class="viplist">${ok.map(r => `<li><div><span class="tag ok">On tracker</span>${vipBookingLine(r.b)}<span class="why">matched by ${esc(r.how)}</span></div></li>`).join("")}</ul></details>` : "";
+  return `<section class="vipcheck ${cls}" id="vipCheck"><div class="viphead"><strong>VIP check</strong><span>${esc(head)}</span></div>${li ? `<ul class="viplist">${li}</ul>` : ""}${okList}</section>`;
+}
+function wireVipCheck(root){
+  root.querySelectorAll("[data-vip-copy]").forEach(btn => btn.onclick = () => {
+    const r = vipLast[+btn.dataset.vipCopy]; if(r?.b) copy(trackerRowFor(r.b), btn, "Copied: paste in the tracker");
+  });
+}
+function setVipOn(on){
+  vipOn = !!on; savePref("arrivalDesk.vipCheck", vipOn ? "1" : "0");
+  const btn = $("#vipBtn");
+  btn.setAttribute("aria-pressed", vipOn ? "true" : "false");
+  btn.textContent = `VIP check · ${vipOn ? "On" : "Off"}`;
+  $("#vipbar").hidden = !vipOn;
+  if(bookings.length) render();
+}
+$("#vipBtn").onclick = () => setVipOn(!vipOn);
+let vipPasteTimer = 0;
+$("#vipPaste").addEventListener("input", e => { clearTimeout(vipPasteTimer); vipPasteTimer = setTimeout(() => loadTrackerText(e.target.value), 250); });
+$("#vipFile").onchange = e => { const f = e.target.files[0]; if(f){ $("#vipPaste").value = ""; loadTrackerFile(f); } e.target.value = ""; };
+$("#vipClear").onclick = () => { $("#vipPaste").value = ""; setTracker(null); };
+setVipOn(vipOn);
+
 /* ---------------- upload ---------------- */
 const drop = $("#drop"), fileIn = $("#file");
 drop.onclick = () => fileIn.click();
@@ -1428,6 +1734,8 @@ function progress(msg, pct){
 }
 
 async function handle(files){
+  const sheet = files.find(f => /\.(xlsx|xls|csv|tsv)$/i.test(f.name));
+  if(sheet){ setVipOn(true); loadTrackerFile(sheet); }
   files = files.filter(f => f.type === "application/pdf");
   if(!files.length) return;
   bookings = []; scanned = { pages:0, programs:[], slots:[], skipped:[], mode:"" };
@@ -1769,6 +2077,7 @@ function render(){
   const skipped = [...new Set(scanned.skipped || [])];
   if(skipped.length) out.insertAdjacentHTML("beforeend",
     `<div class="seen" style="margin:-4px 0 12px;font-size:12px;color:var(--slate)">Hidden — animal interactions handled by trainers: ${esc(skipped.join(" · "))}</div>`);
+  if(bookings.length){ out.insertAdjacentHTML("beforeend", vipCheckHtml()); wireVipCheck(out); }
 
   if(!bookings.length){
     const seen = [...new Set(scanned.programs)].join(" · ") || "nothing";
