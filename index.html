@@ -1791,13 +1791,12 @@ function vipSetupTsv(tab){
 }
 function renderVipTrackerBar(out){
   const vips = vipBookings();
-  if(!vips.length) return;
   const shaky = vips.filter(b => b.suspect?.includes("confirmation") || !/^[A-Z0-9]{6,10}$/i.test(String(b.conf||"").trim()));
   out.insertAdjacentHTML("beforeend", `<div class="vipbar">
-    <div><strong>VIP tracker check · ${vips.length} VIP booking${vips.length===1?"":"s"} on this report</strong>
-      <div class="sub">Copy them, then open the VIP Tour master in Teams → <b>Bookings</b> tab → click <b>A2</b> → Ctrl+V. Column J flags any booked tour that isn't on the tracker.
+    <div><strong>VIP tracker check · ${vips.length ? `${vips.length} VIP booking${vips.length===1?"":"s"} on this report` : "no VIP bookings on this report"}</strong>
+      <div class="sub">${vips.length ? "" : "Nothing to copy today, but you can still do the one-time setup below. "}Copy them, then open the VIP Tour master in Teams → <b>Bookings</b> tab → click <b>A2</b> → Ctrl+V. Column J flags any booked tour that isn't on the tracker.
       ${shaky.length ? `<div class="warn">Double-check the confirmation # for ${shaky.map(b => esc(b.name || b.contact || "?")).join(", ")}. It may have been misread, so the tracker will match by name + date instead.</div>` : ""}</div></div>
-    <button id="vipCopy">Copy for tracker</button>
+    <button id="vipCopy" ${vips.length ? "" : "disabled style=\"opacity:.45;cursor:default\""}>Copy for tracker</button>
     <details style="flex-basis:100%;font-size:13px;color:var(--slate)"><summary style="cursor:pointer;font-weight:600">First time? Set up the Bookings tab (one paste)</summary>
       <ol style="margin:8px 0 6px 18px;padding:0;line-height:1.6">
         <li>In the VIP Tour master, add a new tab named <b>Bookings</b>.</li>
@@ -1808,7 +1807,7 @@ function renderVipTrackerBar(out){
     </details>
   </div>`);
   const btn = out.querySelector("#vipCopy");
-  btn.onclick = () => copy(vipTrackerTsv(), btn, `Copied ${vips.length} — paste at A2`);
+  if(vips.length) btn.onclick = () => copy(vipTrackerTsv(), btn, `Copied ${vips.length} — paste at A2`);
   const tabIn = out.querySelector("#vipTab");
   tabIn.onchange = () => { vipTab = tabIn.value.trim() || "Tracker"; savePref("arrivalDesk.vipTrackerTab", vipTab); };
   const setup = out.querySelector("#vipSetup");
