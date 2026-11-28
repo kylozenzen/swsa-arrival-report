@@ -104,6 +104,10 @@
   .modepick button.active::before{content:"✓";display:grid;place-items:center;width:20px;height:20px;border-radius:50%;
     background:var(--kelp);color:#fff;font-size:13px}
   .modepick button.active::after{content:"Selected";color:var(--kelp)}
+  .vipbar{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;
+    background:var(--kelp-soft);border:1px solid var(--kelp);border-radius:4px;padding:12px 14px;margin:0 0 14px}
+  .vipbar strong{display:block;font-size:14px}.vipbar .sub{font:13px/1.45 ui-sans-serif,system-ui;text-transform:none;letter-spacing:0;color:var(--slate);margin-top:3px;max-width:620px}
+  .vipbar .warn{color:var(--alert);font-weight:600}
   .workflow{background:var(--ink);color:#fff;border-radius:4px;padding:14px 16px;margin:20px 0 10px;
     display:grid;grid-template-columns:1fr auto;gap:8px 18px;align-items:center}
   .workflow strong{font-size:15px}.workflow .sub{color:#c9d3d2}.workflow .track{grid-column:1/-1;background:#3b4c56;margin:0}
@@ -1759,6 +1763,58 @@ function updateWorkflow(){
 }
 
 /* ---------------- screen ---------------- */
+/* ---------------- VIP tracker check ----------------
+   Every VIP booking on the report (whatever the park-open time or day mode) copied as rows for the
+   "Bookings" tab of the VIP Tour master tracker. Formulas in that tab's column J look each one up in
+   the tracker and flag any booked tour nobody has processed. The copy is padded with blank rows so
+   pasting at A2 also clears yesterday's leftovers. */
+const VIP_PAD_ROWS = 60;
+function vipBookings(){
+  return bookings.filter(b => b.prog.key === "vip" || b.prog.key === "coaster" || /\bvip\b/i.test(b.prog.name))
+    .slice().sort((a,b) => (a.date||"").localeCompare(b.date||"") || minutes(a.time) - minutes(b.time));
+}
+function vipTrackerTsv(){
+  const cell = v => String(v ?? "").replace(/[\t\r\n]+/g," ").trim();
+  const rows = vipBookings().map(b => [b.date, b.time, b.prog.name, b.conf, b.name, b.contact, b.phone, b.email, b.count || ""].map(cell).join("\t"));
+  while(rows.length < VIP_PAD_ROWS) rows.push(new Array(9).fill("").join("\t"));
+  return rows.join("\r\n");
+}
+const VIP_HEADERS = ["Tour Date","Time","Program","Confirmation #","Party Name","Contact","Phone","Email","Party Size","On tracker?"];
+let vipTab = loadPref("arrivalDesk.vipTrackerTab", "Tracker");
+// one paste sets up the Bookings tab: headers, a counter in L1, and the lookup formula in J2:J61
+function vipSetupTsv(tab){
+  const ref = `'${String(tab||"Tracker").replace(/'/g,"''")}'!`;
+  const f = r => `=IF(AND(D${r}="",E${r}=""),"",IF(COUNTIF(${ref}$D:$D,TRIM(D${r}))>0,"✓ On tracker",IF(AND(E${r}<>"",COUNTIFS(${ref}$B:$B,A${r},${ref}$A:$A,"*"&TRIM(RIGHT(SUBSTITUTE(TRIM(E${r})," ",REPT(" ",50)),50))&"*")>0),"✓ On tracker (matched by name + date)","⚠ NOT ON TRACKER")))`;
+  const rows = [[...VIP_HEADERS, "", `=COUNTIF(J:J,"⚠*")&" booked VIP tour(s) not on the tracker"`].join("\t")];
+  for(let r=2; r<=VIP_PAD_ROWS+1; r++) rows.push([...new Array(9).fill(""), f(r)].join("\t"));
+  return rows.join("\r\n");
+}
+function renderVipTrackerBar(out){
+  const vips = vipBookings();
+  if(!vips.length) return;
+  const shaky = vips.filter(b => b.suspect?.includes("confirmation") || !/^[A-Z0-9]{6,10}$/i.test(String(b.conf||"").trim()));
+  out.insertAdjacentHTML("beforeend", `<div class="vipbar">
+    <div><strong>VIP tracker check · ${vips.length} VIP booking${vips.length===1?"":"s"} on this report</strong>
+      <div class="sub">Copy them, then open the VIP Tour master in Teams → <b>Bookings</b> tab → click <b>A2</b> → Ctrl+V. Column J flags any booked tour that isn't on the tracker.
+      ${shaky.length ? `<div class="warn">Double-check the confirmation # for ${shaky.map(b => esc(b.name || b.contact || "?")).join(", ")}. It may have been misread, so the tracker will match by name + date instead.</div>` : ""}</div></div>
+    <button id="vipCopy">Copy for tracker</button>
+    <details style="flex-basis:100%;font-size:13px;color:var(--slate)"><summary style="cursor:pointer;font-weight:600">First time? Set up the Bookings tab (one paste)</summary>
+      <ol style="margin:8px 0 6px 18px;padding:0;line-height:1.6">
+        <li>In the VIP Tour master, add a new tab named <b>Bookings</b>.</li>
+        <li>Type the name of the tab that holds the tracker (Party Name in A, Tour Date in B, Confirmation Number in D): <input id="vipTab" value="${esc(vipTab)}" style="font:inherit;padding:3px 6px;width:150px"></li>
+        <li><button class="ghost" id="vipSetup">Copy setup</button>, then click <b>A1</b> on the Bookings tab and press Ctrl+V.</li>
+      </ol>
+      After that, each day only needs <b>Copy for tracker</b> → click A2 → Ctrl+V. L1 shows how many booked tours aren't on the tracker.
+    </details>
+  </div>`);
+  const btn = out.querySelector("#vipCopy");
+  btn.onclick = () => copy(vipTrackerTsv(), btn, `Copied ${vips.length} — paste at A2`);
+  const tabIn = out.querySelector("#vipTab");
+  tabIn.onchange = () => { vipTab = tabIn.value.trim() || "Tracker"; savePref("arrivalDesk.vipTrackerTab", vipTab); };
+  const setup = out.querySelector("#vipSetup");
+  setup.onclick = () => { tabIn.onchange(); copy(vipSetupTsv(vipTab), setup, "Copied — paste at A1"); };
+}
+
 function render(){
   const out = $("#out");
   out.innerHTML = "";
@@ -1778,6 +1834,7 @@ function render(){
        <div class="modehint">If this report visibly contains tours, keep the PDF and send it back for parser tuning.</div></div>`);
     return;
   }
+  renderVipTrackerBar(out);
   if(!list.length){
     const opDay = dayMode === "operational";
     const slots = bookings.slice().sort((a,b) => minutes(a.time) - minutes(b.time)).reduce((acc,b) => {
